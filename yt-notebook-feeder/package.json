@@ -1,0 +1,10 @@
+{
+  "name": "yt-notebook-feeder",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Lightweight Google AI Ultra workflow: poll an Unlisted YouTube playlist via yt-dlp, clean subtitles with Gemini CLI (or built-in fallback), and dual-write Markdown digests for local/Drive + NotebookLM.",
+  "scripts": {
+    "sync": "node src/feeder.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

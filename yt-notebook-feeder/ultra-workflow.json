@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "yt-playlist-to-notebook",
+  "name": "YouTube 播单自动扒字幕喂 Notebook",
+  "description": "将 Unlisted YouTube 播单新增视频自动扒字幕、用 Gemini CLI 免费清洗（未安装时自动降级内置规则清洗）并双写落盘本地/Drive 与 NotebookLM。",
+  "tier": "light",
+  "repository": "c:\\git\\yt-notebook-feeder",
+  "privacy": {
+    "containsConfidentialData": false,
+    "trainingOptOutRequired": false,
+    "cnPublicDelivery": false
+  },
+  "stages": [
+    {
+      "id": "fetch-subs",
+      "name": "低频检测播单新增并扒取字幕",
+      "capability": "youtube",
+      "track": "track1",
+      "gate": null,
+      "fallback": "无字幕视频记录至 no_subtitle_queue.json，可选走 Colab Whisper Large-v3 (Track 1 + colab-auto-stop)",
+      "guards": ["dedup-video-id", "low-freq-poll-2h"]
+    },
+    {
+      "id": "clean-transcript",
+      "name": "Gemini CLI 管道去噪清洗与结构化摘要",
+      "capability": "geminiCli",
+      "track": "track1",
+      "gate": "auto-verify",
+      "fallback": "本机未安装 Gemini CLI 或超日限额时，自动降级为内置 VTT 去重清洗器",
+      "guards": ["zero-extra-spend"]
+    },
+    {
+      "id": "dual-write-and-ingest",
+      "name": "双写本地/30TB Drive 并输出 Notebook 灌料清单",
+      "capability": "notebook",
+      "track": "track1",
+      "gate": null,
+      "fallback": "未配置 Notebook MCP 时直接同步绑定好的 Google Drive 目录",
+      "guards": ["local-drive-dual-write"]
+    },
+    {
+      "id": "studio-overview",
+      "name": "按需在 Notebook Studio 生成音视频概览",
+      "capability": "notebook",
+      "track": "track2",
+      "gate": "human-approval",
+      "guards": ["attended-only", "single-flight-lock"]
+    }
+  ],
+  "budgetPolicy": {
+    "zeroExtraSpend": true,
+    "poolsUsed": ["youtube", "geminiCli", "drive", "notebook"],
+    "usesT3RolloverUsd": false,
+    "spendCapUsd": null,
+    "localBackupPath": "out/digests"
+  }
+}
