@@ -1,0 +1,55 @@
+{
+  "updated_at": "2026-12-10",
+  "principle": "综合能力与剩余额度优先使用 Gemini 家族；重型以 Neon 为第一优先、Carbon 为第二优先；轻型以 Hydrogen 为核心；Opus 与 GPT 视为稀缺保底池，非必要不消耗。",
+  "models": {
+    "gemini-4-neon": {
+      "family": "gemini",
+      "quota": "high",
+      "role": "heavy_primary",
+      "effort_by_quota": { "high": "high", "medium": "medium", "low": "low" }
+    },
+    "gemini-4-carbon": {
+      "family": "gemini",
+      "quota": "high",
+      "role": "heavy_secondary",
+      "effort_by_quota": { "high": "high", "medium": "medium", "low": "low" }
+    },
+    "gemini-4-hydrogen": {
+      "family": "gemini",
+      "quota": "high",
+      "role": "light_core",
+      "effort_by_quota": { "high": "medium", "medium": "low", "low": "low" }
+    },
+    "claude-opus-5-5": {
+      "family": "anthropic",
+      "quota": "low",
+      "role": "scarce_reserve",
+      "effort_by_quota": { "high": "high", "medium": "medium", "low": "low" }
+    },
+    "gpt-6.2-astra": {
+      "family": "openai",
+      "quota": "low",
+      "role": "scarce_reserve",
+      "effort_by_quota": { "high": "high", "medium": "medium", "low": "low" }
+    }
+  },
+  "routing": {
+    "heavy": {
+      "description": "前期架构边界设计、复杂功能开发、多轮闭环自修、深度排错与重构",
+      "priority": ["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "claude-opus-5-5", "gpt-6.2-astra"]
+    },
+    "light": {
+      "description": "目录扫描、样板文件生成、测试产物汇总、handbook/index.html 刷新、文案/小票整理、简单 UI 微调",
+      "priority": ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]
+    },
+    "cross_vendor_review": {
+      "description": "仅在核心模块卡壳或用户明确要求跨厂商复核时启用（低频按需）",
+      "priority": ["gemini-4-carbon", "claude-opus-5-5", "gpt-6.2-astra"]
+    }
+  },
+  "quota_policy": {
+    "high": "剩余充足（>=60%）：按优先级首选模型，重型可用 high/medium，轻型用 Hydrogen medium。",
+    "medium": "剩余中等（20%~60%）：自动将推理档位降一档（high -> medium），非核心子步骤强制分流给 Hydrogen。",
+    "low": "剩余偏低（<20%）：自动顺延至队列中下一个 quota >= medium 的模型；稀缺保底池（Opus/GPT）不作默认路由。"
+  }
+}

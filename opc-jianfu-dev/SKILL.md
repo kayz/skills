@@ -41,7 +41,25 @@ description: OPC 纯减负开发与向导级活体验收工作流（前期5分�
 
 ---
 
-## 二、快速接入通用活体向导页生成器
+## 二、模型选型与额度感知路由策略（Gemini 优先，可随现状动态调整）
+
+调度子 Agent、Swarm 专家或工作流节点时，**必须综合“任务轻重 × 剩余额度水位（高/中/低）× 优先级”动态选型**，避免无谓消耗稀缺额度（默认配置见同目录 `model-routing.json`，可随时修改）：
+
+| 任务类型 | 典型场景 | 推荐优先级（从高到低） | 默认主力 |
+|---|---|---|---|
+| **重型工作（Heavy）** | 初期 DB/接口/边界设计、复杂功能舱开发、多轮自测排错、核心逻辑重构 | **1. `Gemini 4 Neon`** → **2. `Gemini 4 Carbon`** → 3. `Gemini 4 Hydrogen`（高档兜底）→ 4. `Opus / GPT`（稀缺保底，仅卡壳或用户指定时启用） | **`Neon` 第一优先** |
+| **轻型工作（Light）** | 仓库探查、样板生成、Vitest 产物汇总、`handbook/index.html` 刷新、文档/小票整理、简单 UI 微调 | **1. `Gemini 4 Hydrogen`** → 2. `Gemini 4 Neon (Low/Medium)` → 3. `Gemini 4 Carbon (Low)` | **`Hydrogen` 为核心** |
+| **跨厂商复核（按需）** | 仅在用户明确要求多模型头脑风暴或关键模块卡壳时触发 | `Carbon` / `Opus` / `GPT`（非日常必跑） | 按需启用 |
+
+### 额度水位（高 / 中 / 低）动态调节规则
+- **高（High，剩余充足 ≥60%）**：直接按上表首选模型执行（重型用 `Neon High/Medium` 或 `Carbon High`；轻型用 `Hydrogen Medium`）。
+- **中（Medium，剩余 20%~60%）**：自动降一档推理强度（`high → medium`），并把所有探索、汇总、手册刷新等非核心步骤强制分流给 `Hydrogen`，严禁把重型池浪费在轻活上。
+- **低（Low，剩余 <20%）**：跳过低水位模型，自动顺延到优先级队列中下一个 `quota >= medium` 的模型；`Opus` / `GPT` 仅在 Gemini 池不足或用户点名时动用。
+- **调用 `run_workflow` / `invoke_subagent` 映射**：轻型扇出批量任务显式传轻量模型（对应 `Hydrogen` / `flash`）；重型单点攻坚优先继承/使用 `Neon` 或 `Carbon`。
+
+---
+
+## 三、快速接入通用活体向导页生成器
 
 在任意项目根目录创建 `handbook/handbook.config.json`：
 ```json
