@@ -4,7 +4,7 @@
   "name": "YouTube 播单自动扒字幕喂 Notebook",
   "description": "将 Unlisted YouTube 播单新增视频自动扒字幕、用 Gemini CLI 免费清洗（未安装时自动降级内置规则清洗）并双写落盘本地/Drive 与 NotebookLM。",
   "tier": "light",
-  "repository": "c:\\git\\yt-notebook-feeder",
+  "repository": "c:\\git\\skills\\yt-notebook-feeder",
   "privacy": {
     "containsConfidentialData": false,
     "trainingOptOutRequired": false,
