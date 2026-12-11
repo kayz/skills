@@ -9,3 +9,4 @@
 | `yt-notebook-feeder/` | YouTube 播单字幕自动拉取、清洗并双写供 NotebookLM / Drive 同步 |
 | `impeccable/` | 前端界面设计、审计、打磨与设计系统沉淀技能集 |
 | `qu-ai-wei/` | 去 AI 味写作润色技能 |
+| `git-gdrive-backup/` | 本地 `C:\git` 全量安全备份流水线（任务检查 → 清中间产物 → GitHub 同步 → G 盘增量版本镜像） |
