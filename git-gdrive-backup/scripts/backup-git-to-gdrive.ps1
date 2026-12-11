@@ -34,6 +34,18 @@ function Get-DirSizeBytes([string]$Path) {
   return [int64]$sum
 }
 
+function Invoke-GitNative([string]$RepoDir, [string[]]$GitArgs) {
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $out = & git -C $RepoDir @GitArgs 2>&1
+    $code = $LASTEXITCODE
+    return [PSCustomObject]@{ ExitCode = $code; Output = ($out | Out-String).Trim() }
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+}
+
 function Remove-DirSafe([string]$Path, [switch]$WhatIfMode) {
   if (-not (Test-Path -LiteralPath $Path)) { return 0L }
   $bytes = Get-DirSizeBytes $Path
@@ -173,7 +185,7 @@ if ($SkipClean) {
   foreach ($proj in $projects) {
     $dirs = Get-ChildItem -LiteralPath $proj.FullName -Directory -Recurse -Depth 4 -Force -ErrorAction SilentlyContinue | Where-Object {
       $_.Name -in $genericIntermediateNames -and
-      $_.FullName -notmatch "\\(\.git|node_modules|\.venv|venv)\\"
+      $_.FullName -notmatch "\\(\.git|node_modules|\.venv[^\\]*|venv[^\\]*)\\"
     }
     foreach ($d in $dirs) {
       if (Test-Path -LiteralPath $d.FullName) {
@@ -237,7 +249,7 @@ if ($SkipGitSync) {
     $dirtyCount = $dirtyLines.Count
 
     if (-not $DryRun) {
-      git -C $pRoot fetch --prune origin 2>$null | Out-Null
+      $null = Invoke-GitNative -RepoDir $pRoot -GitArgs @("fetch", "--prune", "origin")
     }
 
     $upstream = (git -C $pRoot rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>$null) -join ""
@@ -257,8 +269,8 @@ if ($SkipGitSync) {
       Write-Host ("  [DIRTY]      {0,-16} branch={1} dirty={2} ahead={3} behind={4}" -f $proj.Name, $branch, $dirtyCount, $ahead, $behind) -ForegroundColor Yellow
       $action = "dirty-skipped-pull"
       if ($ahead -gt 0 -and $behind -eq 0 -and -not $DryRun) {
-        git -C $pRoot -c http.version=HTTP/1.1 push origin $branch 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) { $action = "dirty-pushed-committed" }
+        $pr = Invoke-GitNative -RepoDir $pRoot -GitArgs @("-c", "http.version=HTTP/1.1", "push", "origin", $branch)
+        if ($pr.ExitCode -eq 0) { $action = "dirty-pushed-committed" } else { $action = "dirty-push-failed" }
       }
     } elseif ($ahead -gt 0 -and $behind -gt 0) {
       $msg = "$($proj.Name): 分支 $branch 与远端分叉 (ahead=$ahead, behind=$behind)，需人工合并"
@@ -270,8 +282,8 @@ if ($SkipGitSync) {
         Write-Host ("  [DRY-RUN]    {0,-16} would git pull --ff-only (behind=$behind)" -f $proj.Name) -ForegroundColor Yellow
         $action = "would-pull"
       } else {
-        git -C $pRoot pull --ff-only origin $branch 2>&1 | Out-Null
-        $action = if ($LASTEXITCODE -eq 0) { "pulled-$behind" } else { "pull-failed" }
+        $pl = Invoke-GitNative -RepoDir $pRoot -GitArgs @("pull", "--ff-only", "origin", $branch)
+        $action = if ($pl.ExitCode -eq 0) { "pulled-$behind" } else { "pull-failed" }
         Write-Host ("  [PULLED]     {0,-16} branch={1} (-$behind -> synced)" -f $proj.Name, $branch) -ForegroundColor Green
       }
     } elseif ($ahead -gt 0) {
@@ -279,8 +291,8 @@ if ($SkipGitSync) {
         Write-Host ("  [DRY-RUN]    {0,-16} would git push (ahead=$ahead)" -f $proj.Name) -ForegroundColor Yellow
         $action = "would-push"
       } else {
-        git -C $pRoot -c http.version=HTTP/1.1 push origin $branch 2>&1 | Out-Null
-        $action = if ($LASTEXITCODE -eq 0) { "pushed-$ahead" } else { "push-failed" }
+        $ps = Invoke-GitNative -RepoDir $pRoot -GitArgs @("-c", "http.version=HTTP/1.1", "push", "origin", $branch)
+        $action = if ($ps.ExitCode -eq 0) { "pushed-$ahead" } else { "push-failed" }
         Write-Host ("  [PUSHED]     {0,-16} branch={1} (+$ahead -> synced)" -f $proj.Name, $branch) -ForegroundColor Green
       }
     } else {
@@ -307,9 +319,9 @@ if (-not $DryRun -and -not (Test-Path -LiteralPath $BackupRoot)) {
   New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
 }
 
-# Exclude ONLY .git, package managers, and intermediate caches; KEEP all gitignored data & final build deliverables!
+# Exclude ONLY .git, package managers, virtualenvs (.venv*), and intermediate caches; KEEP all gitignored data & final build deliverables!
 $excludeDirs = @(
-  ".git", "node_modules", "target", ".venv", "venv",
+  ".git", "node_modules", "target", ".venv", ".venv*", "venv",
   "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
   "coverage", ".collab", ".impeccable", "Temp", ".dsh-acl-recovery", "win-unpacked"
 )
@@ -335,8 +347,14 @@ foreach ($proj in $projects) {
 
   if ($DryRun) { $roboArgs += "/L" }
 
-  $roboOut = & robocopy @roboArgs 2>&1
-  $code = $LASTEXITCODE
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $roboOut = & robocopy @roboArgs 2>&1
+    $code = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
   # Robocopy exit codes 0..7 indicate success; >=8 indicates error
   $ok = ($code -lt 8)
 
